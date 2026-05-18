@@ -9,8 +9,8 @@ st.set_page_config(
     layout="wide"
 )
 
-SUPABASE_URL = st.secrets["SUPABASE_URL"]
-SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
+SUPABASE_URL = str(st.secrets["SUPABASE_URL"]).strip().replace("/rest/v1", "").rstrip("/")
+SUPABASE_KEY = str(st.secrets["SUPABASE_KEY"]).strip()
 
 HEADERS = {
     "apikey": SUPABASE_KEY,
@@ -23,8 +23,17 @@ HEADERS = {
 # API FUNCTIONS
 # =========================
 def get_data(table, query="select=*"):
+
     url = f"{SUPABASE_URL}/rest/v1/{table}?{query}"
-    response = requests.get(url, headers=HEADERS)
+
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=20)
+
+    except requests.exceptions.RequestException as e:
+        st.error("เชื่อมต่อ Supabase ไม่ได้")
+        st.write("URL ที่ระบบกำลังเรียก:", url)
+        st.write("Error:", str(e))
+        st.stop()
 
     if response.status_code != 200:
         st.error(f"โหลดข้อมูล {table} ไม่สำเร็จ")
@@ -32,7 +41,6 @@ def get_data(table, query="select=*"):
         st.stop()
 
     return response.json()
-
 def insert_data(table, payload):
     url = f"{SUPABASE_URL}/rest/v1/{table}"
     return requests.post(url, headers=HEADERS, json=payload)
